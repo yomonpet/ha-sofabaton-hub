@@ -44,6 +44,12 @@ function checkIfSofabatonHub(entityId, hass) {
   );
 }
 
+// Return the previous options array while its content is unchanged: ha-select before
+// Home Assistant 2026.3 re-selects on every new array, which throws while it is starting up
+function reuseOptions(previous, next) {
+  return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+}
+
 // Main card class
 class SofabatonMainCard extends LitElement {
   
@@ -181,12 +187,14 @@ class SofabatonMainCard extends LitElement {
           }
         }
 
-        // If current activity ID doesn't match selected ID (e.g., switched via physical remote), sync
-        if (currentActivityId && this._selectedActivityId !== currentActivityId) {
+        // Sync the selection only when the running activity changed (e.g., switched via physical remote):
+        // hass updates on every entity change, and syncing each time would drop the user's pick
+        const activityChanged = this._lastCurrentActivityId !== currentActivityId;
+        if (activityChanged && currentActivityId && this._selectedActivityId !== currentActivityId) {
           this._selectedActivityId = currentActivityId;
           this._notifyActivityChanged(); // Notify detail-card of activity change
           needsUpdate = true;
-        } else if (!currentActivityId && this._selectedActivityId) {
+        } else if (activityChanged && !currentActivityId && this._selectedActivityId) {
           // If no activity, clear selection
           this._selectedActivityId = null;
           this._notifyActivityChanged(); // Notify detail-card of activity change
@@ -268,6 +276,11 @@ class SofabatonMainCard extends LitElement {
     
     // Find currently selected activity object
     const selectedActivity = activities.find(a => a.id === this._selectedActivityId);
+
+    this._activityOptions = reuseOptions(
+      this._activityOptions,
+      activities.map((activity) => ({ value: activity.id, label: activity.name }))
+    );
 
     // Get currently running activity ID
     const currentActivityId = stateObj.attributes.current_activity_id;
@@ -366,6 +379,7 @@ class SofabatonMainCard extends LitElement {
             <ha-select
               .label=${selectedActivity ? "" : "Select Activity"}
               .value=${this._selectedActivityId || ''}
+              .options=${this._activityOptions}
               @selected=${this._handleActivitySelect}
               @closed=${(e) => e.stopPropagation()}
             >
@@ -412,7 +426,8 @@ class SofabatonMainCard extends LitElement {
   
   // Handle activity selection change event
   _handleActivitySelect(e) {
-    let value = e.target.value;
+    // Home Assistant 2026.3+ sends the picked value in the event detail
+    let value = e.detail?.value ?? e.target.value;
     // Ensure value is a string, not an array
     if (Array.isArray(value)) {
       value = value[0];
@@ -739,6 +754,15 @@ class SofabatonMainCardEditor extends LitElement {
     // Prioritize Sofabaton entities, then other remote entities
     const entities = [...sofabatonEntities, ...otherRemoteEntities];
     
+    this._entityOptions = reuseOptions(
+      this._entityOptions,
+      entities.map((entity) => ({
+        value: entity,
+        label: this.hass.states[entity]?.attributes?.friendly_name || entity,
+        secondary: entity,
+      }))
+    );
+
     console.log("Available remote entities:", entities);
     console.log("Current entity value:", this._entity);
 
@@ -748,6 +772,7 @@ class SofabatonMainCardEditor extends LitElement {
           <ha-select
             label="Entity (Required)"
             .value=${this._entity}
+            .options=${this._entityOptions}
             .configValue=${"entity"}
             @selected=${this._valueChanged}
             @closed=${(ev) => ev.stopPropagation()}
@@ -786,7 +811,7 @@ class SofabatonMainCardEditor extends LitElement {
     const configValue = target.configValue;
     
     // Ensure value is a string, not an array
-    let value = target.value;
+    let value = ev.detail?.value ?? target.value;
     if (Array.isArray(value)) {
       value = value[0]; // If it's an array, take the first element
     }

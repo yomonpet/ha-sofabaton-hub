@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Make the activity, control group and card editor pickers work with Home Assistant 2026.3 and later, where `ha-select` takes its choices from `options` and sends the picked value in the event detail.
+- Keep the activity picked on the main card when other Home Assistant entities update; before, every update reset the pick to the running activity, or cleared it when none was running.
+
 ## [1.0.8] - 2026-10-16
 
 ### Changed
