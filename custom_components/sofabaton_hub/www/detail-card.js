@@ -90,6 +90,13 @@ const REMOTE_KEYS = {
     "c": {"id": 151, "text": "C"}
 };
 
+// Pages of the "Control group" picker
+const CONTROL_GROUPS = [
+  { value: "1", label: "Assigned Keys" },
+  { value: "2", label: "Macro Commands" },
+  { value: "3", label: "Favorite Commands" },
+];
+
 // Detail card class
 class SofabatonDetailCard extends LitElement {
 
@@ -1525,12 +1532,13 @@ class SofabatonDetailCard extends LitElement {
           <ha-select
             label="Control group"
             .value=${String(this._currentPage)}
+            .options=${CONTROL_GROUPS}
             @selected=${this._handlePageSelect}
             @closed=${(e) => e.stopPropagation()}
           >
-            <ha-list-item .value=${"1"}>Assigned Keys</ha-list-item>
-            <ha-list-item .value=${"2"}>Macro Commands</ha-list-item>
-            <ha-list-item .value=${"3"}>Favorite Commands</ha-list-item>
+            ${CONTROL_GROUPS.map((group) => html`
+              <ha-list-item .value=${group.value}>${group.label}</ha-list-item>
+            `)}
           </ha-select>
         </div>
         <!-- Status message -->
